@@ -1,8 +1,13 @@
 name: business-broker CI/CD
 
-# Solo se dispara manualmente desde la pestana Actions de GitHub.
+# Solo se ejecuta de forma manual desde la pestana Actions.
 on:
   workflow_dispatch:
+    inputs:
+      deploy:
+        description: "Desplegar a EKS despues de construir la imagen"
+        type: boolean
+        default: true
 
 # Cancela ejecuciones antiguas de la misma rama.
 concurrency:
@@ -88,7 +93,7 @@ jobs:
     name: Deploy to EKS
     runs-on: ubuntu-latest
     needs: docker
-    if: github.ref == 'refs/heads/master'
+    if: inputs.deploy
     environment: production
     permissions:
       contents: read
@@ -96,12 +101,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # Asume un rol de IAM mediante OIDC (sin claves de larga duracion).
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
-          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Verify AWS identity
+        run: aws sts get-caller-identity
 
       - name: Set up kubectl
         uses: azure/setup-kubectl@v4
@@ -114,8 +122,6 @@ jobs:
           IMAGE: ${{ needs.docker.outputs.image }}
           TAG: ${{ needs.docker.outputs.tag }}
         run: |
-          # Incluye el Secret de BD (placeholder). En produccion gestiona los
-          # secretos aparte (AWS Secrets Manager + External Secrets, SOPS, etc.).
           kubectl apply -f k8s/
-          kubectl set image deployment/business-broker business-broker="${IMAGE}:${TAG}"
-          kubectl rollout status deployment/business-broker --timeout=120s
+          kubectl set image deployment/bff-broker bff-broker="${IMAGE}:${TAG}"
+          kubectl rollout status deployment/bff-broker --timeout=120s
