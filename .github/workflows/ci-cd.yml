@@ -1,16 +1,7 @@
 name: business-broker CI/CD
 
-# Solo se dispara cuando cambia el servicio (o su workflow).
+# Solo se dispara manualmente desde la pestana Actions de GitHub.
 on:
-  push:
-    branches: [main]
-    paths:
-      - "business-broker/**"
-      - ".github/workflows/business-broker.yml"
-  pull_request:
-    paths:
-      - "business-broker/**"
-      - ".github/workflows/business-broker.yml"
   workflow_dispatch:
 
 # Cancela ejecuciones antiguas de la misma rama.
@@ -53,14 +44,12 @@ jobs:
           if-no-files-found: ignore
 
   # ---------------------------------------------------------------------------
-  # 2) Construccion y publicacion de la imagen en GHCR
-  #    (solo en push a main / ejecucion manual, no en PRs)
+  # 2) Construccion y publicacion de la imagen en GHCR (ejecucion manual)
   # ---------------------------------------------------------------------------
   docker:
     name: Build & Push image
     runs-on: ubuntu-latest
     needs: build-test
-    if: github.event_name != 'pull_request'
     permissions:
       contents: read
       packages: write
@@ -102,7 +91,7 @@ jobs:
     name: Deploy to EKS
     runs-on: ubuntu-latest
     needs: docker
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    if: github.ref == 'refs/heads/main'
     environment: production
     permissions:
       contents: read
