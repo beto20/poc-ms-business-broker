@@ -1,0 +1,63 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: business-broker
+  labels:
+    app: business-broker
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: business-broker
+  template:
+    metadata:
+      labels:
+        app: business-broker
+    spec:
+      containers:
+        - name: business-broker
+          image: business-broker:0.0.1-SNAPSHOT
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8081
+          # PostgreSQL credentials come from the business-broker-db Secret.
+          envFrom:
+            - secretRef:
+                name: business-broker-db
+          env:
+            # --- OpenTelemetry (agent reads these) ---
+            - name: OTEL_SERVICE_NAME
+              value: "business-broker"
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: "http://otel-collector.observability:4317"
+            - name: OTEL_EXPORTER_OTLP_PROTOCOL
+              value: "grpc"
+            - name: OTEL_TRACES_EXPORTER
+              value: "otlp"
+            - name: OTEL_METRICS_EXPORTER
+              value: "otlp"
+            - name: OTEL_LOGS_EXPORTER
+              value: "otlp"
+            - name: OTEL_RESOURCE_ATTRIBUTES
+              value: "service.namespace=broker,deployment.environment=poc"
+          # HPA scales on CPU, so requests/limits must be set.
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "512Mi"
+            limits:
+              cpu: "500m"
+              memory: "768Mi"
+          # No actuator on the classpath, so probe the port over TCP.
+          # Swap to httpGet /actuator/health once actuator is added.
+          readinessProbe:
+            tcpSocket:
+              port: http
+            initialDelaySeconds: 30
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: http
+            initialDelaySeconds: 50
+            periodSeconds: 15
