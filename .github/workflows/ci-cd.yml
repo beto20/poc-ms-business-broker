@@ -123,5 +123,5 @@ jobs:
           TAG: ${{ needs.docker.outputs.tag }}
         run: |
           kubectl apply -f k8s/
-          kubectl set image deployment/bff-broker bff-broker="${IMAGE}:${TAG}"
-          kubectl rollout status deployment/bff-broker --timeout=120s
+          kubectl set image deployment/business-broker business-broker="${IMAGE}:${TAG}"
+          kubectl rollout status deployment/business-broker --timeout=120s
